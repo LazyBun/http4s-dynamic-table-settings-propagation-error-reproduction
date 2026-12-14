@@ -13,7 +13,12 @@ Dynamic Table Size Update. Related fix: https://github.com/http4s/http4s/pull/80
 
 This reproduces missing SETTINGS propagation in published http4s **0.23.39**.
 
-Requires Scala CLI and [uv](https://docs.astral.sh/uv/).
+Requires Scala CLI and [`nghttp`](https://nghttp2.org/documentation/nghttp.1.html),
+a standard HTTP/2 client included in nghttp2. On macOS:
+
+```sh
+brew install nghttp2
+```
 
 Start the ordinary Ember HTTP/2 server in one terminal:
 
@@ -21,28 +26,36 @@ Start the ordinary Ember HTTP/2 server in one terminal:
 scala-cli run Server.scala --server=false
 ```
 
-In another terminal, run the Python HTTP/2 client:
+In another terminal, perform a GET with the client's HPACK table disabled:
 
 ```sh
-uv run client.py
+nghttp -v --header-table-size=0 http://127.0.0.1:8080/
 ```
 
-It advertises table size zero, waits for the server to acknowledge the setting,
-then sends `GET /`. The client's HPACK decoder enforces the advertised limit.
+This is an ordinary `GET /` with one HTTP/2 setting: a permitted dynamic-table
+size of zero. The client handles all framing, acknowledgments, and HPACK decoding.
 
-Expected output:
+The verbose trace shows the server acknowledging SETTINGS, followed by the client
+rejecting its response:
 
 ```text
-SETTINGS acknowledged; decoder table limit: 0
-Error decoding header block: Encoder did not shrink table size to within the max
+recv SETTINGS frame ...
+          ; ACK
+send GOAWAY frame ...
+          (last_stream_id=0, error_code=COMPRESSION_ERROR(0x09), ...)
+Some requests were not processed. total=1, processed=0
 ```
 
-The nonzero exit code demonstrates the bug. For a successful control using the
-default table size:
+Look for `COMPRESSION_ERROR` in the trace; nghttp exits zero even for this failed
+request. For a successful control using the default table size:
 
 ```sh
-uv run client.py 4096
+nghttp http://127.0.0.1:8080/
 ```
 
-This prints `HTTP 200` and `ok`. Both examples use the public server API and
-standard HTTP/2 traffic; no access to http4s internals is needed.
+This prints `ok`. With the fix, the same GET with `--header-table-size=0` also
+returns HTTP 200 and `ok` instead of a compression error.
+
+To demonstrate a local fix, change the dependency version in `Server.scala` to
+your fixed build, restart the server, and repeat the same GET. If you used sbt's
+`publishLocal`, add `--repository ivy2Local` to the Scala CLI command.
