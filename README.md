@@ -1,3 +1,7 @@
+Disclaimer: 100% vibed to show off the Hpac issue in a concise manner. I of course reviewed it and I think it shows the issue neatly
+
+---
+
 This reproduces missing SETTINGS propagation in published http4s **0.23.39**.
 
 From the repository root:
