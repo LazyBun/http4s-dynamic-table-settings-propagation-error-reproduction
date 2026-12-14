@@ -1,4 +1,14 @@
-Disclaimer: 100% vibed to show off the Hpac issue in a concise manner. I of course reviewed it and I think it shows the issue neatly
+Disclaimer: 100% vibed to show off the issue in a concise manner. I of course reviewed it and I think it shows the issue neatly
+
+Issue being:
+
+The `SETTINGS_HEADER_TABLE_SIZE` is being acknowledged but not actioned.
+
+https://www.rfc-editor.org/rfc/rfc7541.html#section-4.2
+
+The `SETTINGS_HEADER_TABLE_SIZE` should lead to next headers frame containing the changes. 
+
+The fix in https://github.com/http4s/http4s/pull/8078 passes the test contained in `Repro.scala`
 
 ---
 
