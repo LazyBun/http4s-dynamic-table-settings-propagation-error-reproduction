@@ -46,6 +46,11 @@ send GOAWAY frame ...
 Some requests were not processed. total=1, processed=0
 ```
 
+[RFC 9113 §4.3.1, Compression State](https://www.rfc-editor.org/rfc/rfc9113.html#section-4.3.1)
+requires a connection error of type `COMPRESSION_ERROR` when the next header block
+after an acknowledged table-size reduction does not start with the required
+Dynamic Table Size Update. This is the failure reproduced above.
+
 Look for `COMPRESSION_ERROR` in the trace; nghttp exits zero even for this failed
 request. For a successful control using the default table size:
 
