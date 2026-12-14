@@ -6,33 +6,43 @@ The `SETTINGS_HEADER_TABLE_SIZE` is being acknowledged but not actioned.
 
 https://www.rfc-editor.org/rfc/rfc7541.html#section-4.2
 
-The `SETTINGS_HEADER_TABLE_SIZE` should lead to next headers frame containing the changes. 
-
-The fix in https://github.com/http4s/http4s/pull/8078 passes the test contained in `Repro.scala`
+After acknowledging a reduction, the next header block must start with an HPACK
+Dynamic Table Size Update. Related fix: https://github.com/http4s/http4s/pull/8078.
 
 ---
 
 This reproduces missing SETTINGS propagation in published http4s **0.23.39**.
 
-From the repository root:
+Requires Scala CLI and [uv](https://docs.astral.sh/uv/).
+
+Start the ordinary Ember HTTP/2 server in one terminal:
 
 ```sh
-scala-cli run . --server=false
+scala-cli run Server.scala --server=false
 ```
 
-`Repro.scala` feeds a real SETTINGS frame requesting table size zero through
-`H2Connection.readLoop`, then sends response headers through `writeLoop`.
-`InMemoryConnection.scala` contains the connection and socket setup; no network
-connection or server is started.
+In another terminal, run the Python HTTP/2 client:
+
+```sh
+uv run client.py
+```
+
+It advertises table size zero, waits for the server to acknowledge the setting,
+then sends `GET /`. The client's HPACK decoder enforces the advertised limit.
 
 Expected output:
 
 ```text
-Connection remembers table size: 0
-SETTINGS acknowledged: yes
-Expected HPACK: 2088 (size update 0, then :status 200); actual: 88
-java.lang.AssertionError: assertion failed: SETTINGS was not propagated to HPACK
+SETTINGS acknowledged; decoder table limit: 0
+Error decoding header block: Encoder did not shrink table size to within the max
 ```
 
-The assertion failure and nonzero exit code demonstrate the bug. The connection
-accepts and acknowledges the setting, but its HPACK encoder omits the size update.
+The nonzero exit code demonstrates the bug. For a successful control using the
+default table size:
+
+```sh
+uv run client.py 4096
+```
+
+This prints `HTTP 200` and `ok`. Both examples use the public server API and
+standard HTTP/2 traffic; no access to http4s internals is needed.
